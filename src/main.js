@@ -27,6 +27,7 @@ import { SprayField } from "./vfx/particles.js";
 import { SurfWake } from "./vfx/surfWake.js";
 import { SpellSystem } from "./spells/spellSystem.js";
 import { Overlay } from "./ui/overlay.js";
+import { GameSlice } from "./game/slice.js";
 import { Sky } from "./render/sky.js";
 import { ShadowSystem } from "./render/shadows.js";
 import { Terrain } from "./terrain/terrain.js";
@@ -163,6 +164,7 @@ async function boot() {
     const post = new PostChain(scene, rig.camera, depthPass, sky);
 
     const overlay = new Overlay({ rig, character });
+    const slice = new GameSlice({ terrain, character, spells, spray, rig });
     initInput(canvas, { onToggleOverlay: () => overlay.toggle() });
 
     // ------------------------------------------------------------- warm-up
@@ -199,6 +201,9 @@ async function boot() {
     // Only now: the spell meshes had to be standing *through* those frames for
     // their render pipelines to exist. See `WaterBody.warmUp`.
     spells.finishWarmUp();
+    // Cairns go in after the warm-up crystal is retired, so they grow through
+    // the "ready" beat and are standing when the boot screen lifts.
+    slice.begin();
 
     // ------------------------------------------------------------- run loop
     let prev = performance.now();
@@ -226,6 +231,9 @@ async function boot() {
         // figure has been solved.
         figure.update(dt);
         contact.update(dt);
+        // Before terrain.update: a claim writes glaze into the same brush
+        // staging the feet and the spells use.
+        slice.update(dt);
         const tChar = performance.now();
 
         _vel.copyFrom(character.velocity);
@@ -287,7 +295,7 @@ async function boot() {
 
     globalThis.SNOWFLOW = {
         engine, scene, rig, character, figure, contact, spray, wake, spells,
-        overlay, terrain, sky, shadows, post, depthPass,
+        overlay, slice, terrain, sky, shadows, post, depthPass,
         S, input, perfStats: stats,
     };
 }

@@ -27,6 +27,9 @@ export const input = {
     spellHeld2: false,
 
     locked: false,
+
+    /** Set on keydown, cleared each frame — retry the playable slice. */
+    restartPressed: 0,
 };
 
 const keys = Object.create(null);
@@ -94,6 +97,8 @@ export function initInput(canvas, hooks) {
         if (e.repeat) return;
         keys[e.code] = true;
 
+        if (e.code === "KeyR") input.restartPressed = 1;
+
         const n = SPELL_KEYS[e.code];
         if (n) {
             input.spellPressed = n;
@@ -148,6 +153,7 @@ export function endFrame() {
     input.lookY = 0;
     input.zoomDelta = 0;
     input.spellPressed = 0;
+    input.restartPressed = 0;
 }
 
 export function isDown(code) {

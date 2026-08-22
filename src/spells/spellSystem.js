@@ -115,6 +115,14 @@ export class SpellSystem {
         this._time = 0;
         /** Console override for the Ribbon hold. */
         this.debugRibbon = false;
+
+        /**
+         * Optional extra light declarations after the spells have spoken.
+         * The playable slice uses this so a cache can glow without living
+         * inside a spell's update.
+         * @type {((lights: import("./spellLights.js").SpellLights) => void)|null}
+         */
+        this.extraLights = null;
     }
 
     /**
@@ -170,6 +178,7 @@ export class SpellSystem {
         else this._cancelAll();
 
         for (let i = 0; i < this.spells.length; i++) this.spells[i].update(dt);
+        if (this.extraLights) this.extraLights(this.lights);
 
         // The casting stance eases in while anything is up and out again after.
         // Nothing about it is a switch.
