@@ -12,6 +12,22 @@ no meshes, no HDRIs and no animation data in this repository.
 
 ---
 
+## Playable slice
+
+The field is a look demo first. On top of that walk there is one small loop:
+
+**Light the three ice caches before the clock runs out.**
+
+The opening camera faces the first cache. Walk or surf into the ice to mark it.
+A compass pip at the bottom of the frame points at the nearest unmarked cache
+and shows the range. The clock starts when you click or take a step — it does
+not run under the boot screen. Mark all three and the field is marked; let the
+clock hit zero and the drift closes. `R` walks it again. Spells are still
+there — they are not the goal.
+
+Cairns are the existing Crystallise prisms plus the ice channel of the
+deformation buffer. Nothing new is loaded.
+
 ## Controls
 
 | | |
@@ -21,6 +37,8 @@ no meshes, no HDRIs and no animation data in this repository.
 | Mouse | look · **Wheel** zoom |
 | `Shift` | sprint |
 | **Right mouse (hold)** | snow-surf — carve across the field and throw a wake |
+| Walk into the ice | mark a cache |
+| `R` | retry the slice |
 | `1` – `5` | the five spells (`2` is a held cast) |
 | `F1` or `` ` `` | settings and performance overlay |
 
@@ -237,6 +255,7 @@ three 2048² shadow cascades, and the sky and detail LUTs.
 
 ```bash
 npm install
+npm test         # slice win/fail rules (no GPU)
 npm run dev      # vite dev server on :5173
 npm run build    # production build into dist/
 npm run preview  # serve the production build
@@ -253,6 +272,7 @@ src/
   character/         skeleton, procedural geometry, cloth solver, snow contact
   vfx/               pooled particles, the snow-surf wake
   spells/            the five spells, the shared water body, the light pool
+  game/              the playable slice — caches, timer, win/fail
   post/              the post-processing chain
   ui/                settings and performance overlay
   shaders/           all WGSL — lib/ holds the shared includes

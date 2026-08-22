@@ -187,6 +187,7 @@ export class CrystalField {
      * @param {number} radius metres at full growth
      * @param {number} growSeconds time from nothing to full size
      * @param {number} life seconds before it starts sublimating
+     * @returns {number} slot index, or -1 if the pool was full
      */
     plant(x, y, z, ax, ay, az, height, radius, growSeconds, life) {
         let i = this._next;
@@ -197,7 +198,7 @@ export class CrystalField {
             // hunting for it costs more than it is worth at this count. Dropping
             // the new crystal loses one prism out of a cluster of forty, which
             // nobody can see.
-            if (n === CRYSTAL_MAX - 1) return;
+            if (n === CRYSTAL_MAX - 1) return -1;
         }
         this._next = (i + 1) % CRYSTAL_MAX;
 
@@ -216,6 +217,7 @@ export class CrystalField {
         this.grow[i] = Math.max(growSeconds, 0.05);
         this.alive[i] = 1;
         this._dirty = true;
+        return i;
     }
 
     /**
@@ -329,16 +331,25 @@ export class CrystalField {
     }
 
     /**
-     * Retire the warm-up crystal, after the warm-up frames have drawn it. It
-     * must not be standing in the first frame the player sees.
+     * Drop every prism. Used after warm-up and when the playable slice
+     * restarts a round, so a retry does not inherit last round's cluster.
      */
-    finishWarmUp() {
+    clear() {
         for (let i = 0; i < CRYSTAL_MAX; i++) this.alive[i] = 0;
         this._texData.fill(0);
         this.dataTex.update(this._texData);
         this.liveCount = 0;
         this._next = 0;
         this.mesh.isVisible = false;
+        this._dirty = true;
+    }
+
+    /**
+     * Retire the warm-up crystal, after the warm-up frames have drawn it. It
+     * must not be standing in the first frame the player sees.
+     */
+    finishWarmUp() {
+        this.clear();
     }
 
     dispose() {

@@ -27,6 +27,7 @@ import { SprayField } from "./vfx/particles.js";
 import { SurfWake } from "./vfx/surfWake.js";
 import { SpellSystem } from "./spells/spellSystem.js";
 import { Overlay } from "./ui/overlay.js";
+import { GameSlice } from "./game/slice.js";
 import { Sky } from "./render/sky.js";
 import { ShadowSystem } from "./render/shadows.js";
 import { Terrain } from "./terrain/terrain.js";
@@ -48,16 +49,15 @@ async function boot() {
 
     await loading.phase("creating device", 0.05);
 
-    const engine = new WebGPUEngine(canvas, {
-        antialias: false, // TAA handles edges; MSAA here would just cost bandwidth
-        stencil: false,
-        powerPreference: "high-performance",
-        enableAllFeatures: true,
-        setMaximumLimits: true,
-    });
-
+    // Desktop GPUs take the first options (every feature, max limits). Software
+    // adapters — this VM's SwiftShader — reject that request and drop the
+    // device. Same engine, same WebGPU path, safer adapter options on retry.
+    let engine;
+    let software = false;
     try {
-        await engine.initAsync();
+        const created = await createEngine(canvas);
+        engine = created.engine;
+        software = created.software;
     } catch (err) {
         console.error(err);
         loading.fail("WebGPU device initialisation failed.");
@@ -70,6 +70,9 @@ async function boot() {
     if (!filterable) {
         console.warn("[snowflow] float32-filterable unavailable; height will step");
     }
+    if (software) {
+        engine.enableGPUTimingMeasurements = false;
+    }
 
     const applyScale = () => engine.setHardwareScalingLevel(1 / S.resolutionScale);
     applyScale();
@@ -80,7 +83,15 @@ async function boot() {
     // WebGPU timestamp queries. The engine is created with `enableAllFeatures`,
     // so `timestamp-query` is on wherever the adapter has it; if it does not,
     // the counter simply stays at zero and the overlay shows a dash.
-    engine.captureGPUFrameTime(true);
+    // Timestamp queries immediately map a GPU buffer. On SwiftShader that
+    // drops the instance and Babylon's restore then kills startup.
+    if (!software) {
+        try {
+            engine.captureGPUFrameTime(true);
+        } catch (err) {
+            console.warn("[snowflow] GPU timers unavailable", err);
+        }
+    }
     registerShaders();
 
     await loading.phase("building scene", 0.12);
@@ -163,6 +174,7 @@ async function boot() {
     const post = new PostChain(scene, rig.camera, depthPass, sky);
 
     const overlay = new Overlay({ rig, character });
+    const slice = new GameSlice({ terrain, character, spells, spray, rig });
     initInput(canvas, { onToggleOverlay: () => overlay.toggle() });
 
     // ------------------------------------------------------------- warm-up
@@ -199,6 +211,9 @@ async function boot() {
     // Only now: the spell meshes had to be standing *through* those frames for
     // their render pipelines to exist. See `WaterBody.warmUp`.
     spells.finishWarmUp();
+    // Cairns go in after the warm-up crystal is retired, so they grow through
+    // the "ready" beat and are standing when the boot screen lifts.
+    slice.begin();
 
     // ------------------------------------------------------------- run loop
     let prev = performance.now();
@@ -226,6 +241,9 @@ async function boot() {
         // figure has been solved.
         figure.update(dt);
         contact.update(dt);
+        // Before terrain.update: a claim writes glaze into the same brush
+        // staging the feet and the spells use.
+        slice.update(dt);
         const tChar = performance.now();
 
         _vel.copyFrom(character.velocity);
@@ -265,7 +283,9 @@ async function boot() {
         mark("cpu wake+spray", tVfx - tTerrain);
         mark("cpu submit", tRender - tVfx);
         mark("cpu total", tRender - tFrame);
-        stats.gpuMs = engine.getGPUFrameTimeCounter().lastSecAverage / 1e6;
+        if (!software) {
+            stats.gpuMs = engine.getGPUFrameTimeCounter().lastSecAverage / 1e6;
+        }
 
         endFrameDraws();
         stats.triangles =
@@ -287,9 +307,45 @@ async function boot() {
 
     globalThis.SNOWFLOW = {
         engine, scene, rig, character, figure, contact, spray, wake, spells,
-        overlay, terrain, sky, shadows, post, depthPass,
+        overlay, slice, terrain, sky, shadows, post, depthPass,
         S, input, perfStats: stats,
     };
+}
+
+/**
+ * Prefer the authored high-end device. Software adapters (SwiftShader on this
+ * VM) refuse max-limits / enable-all and drop the device — retry without them.
+ * Still WebGPU. Not a WebGL path.
+ *
+ * @param {HTMLCanvasElement} canvas
+ */
+async function createEngine(canvas) {
+    const adapter = await navigator.gpu.requestAdapter({
+        powerPreference: "high-performance",
+    });
+    const arch = adapter && adapter.info ? String(adapter.info.architecture || "") : "";
+    const software = /swiftshader|llvmpipe|lavapipe|cpu/i.test(arch);
+
+    const opts = software
+        ? {
+            antialias: false,
+            stencil: false,
+            powerPreference: "low-power",
+            enableAllFeatures: false,
+            setMaximumLimits: false,
+            doNotHandleContextLost: true,
+        }
+        : {
+            antialias: false, // TAA handles edges; MSAA here would just cost bandwidth
+            stencil: false,
+            powerPreference: "high-performance",
+            enableAllFeatures: true,
+            setMaximumLimits: true,
+        };
+
+    const engine = new WebGPUEngine(canvas, opts);
+    await engine.initAsync();
+    return { engine, software };
 }
 
 boot().catch((err) => {
