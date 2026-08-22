@@ -20,9 +20,10 @@ The field is a look demo first. On top of that walk there is one small loop:
 
 The opening camera faces the first cache. Walk or surf into the ice to mark it.
 A compass pip at the bottom of the frame points at the nearest unmarked cache
-and shows the range. Mark all three and the field is marked; let the clock hit
-zero and the drift closes. `R` walks it again. Spells are still there — they
-are not the goal.
+and shows the range. The clock starts when you click or take a step — it does
+not run under the boot screen. Mark all three and the field is marked; let the
+clock hit zero and the drift closes. `R` walks it again. Spells are still
+there — they are not the goal.
 
 Cairns are the existing Crystallise prisms plus the ice channel of the
 deformation buffer. Nothing new is loaded.

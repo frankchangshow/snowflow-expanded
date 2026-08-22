@@ -141,6 +141,8 @@ export class GameSlice {
         });
 
         this._live = false;
+        /** Clock is frozen until the player clicks or takes a step. */
+        this._armed = false;
         this._time = 0;
         this._burstT = 0;
         this._burstX = 0;
@@ -161,6 +163,7 @@ export class GameSlice {
             distances: CACHE_DISTANCES,
         });
         this._plantAll();
+        this._armed = false;
         this.el.classList.add("show");
         this._paint(true);
     }
@@ -176,6 +179,14 @@ export class GameSlice {
         if (input.restartPressed) {
             this._restart();
             return;
+        }
+
+        if (!this._armed) {
+            if (input.locked || input.moving) this._armed = true;
+            else {
+                this._paint(false);
+                return;
+            }
         }
 
         const p = this.character.position;
@@ -198,6 +209,8 @@ export class GameSlice {
         this._burstT = 0;
         this.spells.crystals.clear();
         this._plantAll();
+        // Still locked after R: the clock starts. Unlocked: wait for a click.
+        this._armed = !!input.locked;
         this.el.classList.remove("over");
         this._endTitle.textContent = "";
         this._paint(true);
@@ -381,13 +394,15 @@ export class GameSlice {
         }
 
         const t = logic.timeLeft;
-        const clock = formatClock(t);
+        const clock = !this._armed && logic.state === "play"
+            ? "click to begin"
+            : formatClock(t);
         if (force || clock !== this._clockText) {
             this._clockText = clock;
             this._clock.textContent = clock;
         }
-        this._clock.classList.toggle("late", logic.state === "play" && t <= 20 && t > 8);
-        this._clock.classList.toggle("out", logic.state !== "play" || t <= 8);
+        this._clock.classList.toggle("late", this._armed && logic.state === "play" && t <= 20 && t > 8);
+        this._clock.classList.toggle("out", logic.state !== "play" || (this._armed && t <= 8));
 
         if (logic.state === "won") {
             this.el.classList.add("over");
